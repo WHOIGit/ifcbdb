@@ -114,6 +114,13 @@ CACHES = {
     }
 }
 
+# GDAL 3.6 (Debian bookworm) predates the spatial-reference hardening that
+# gis.W001 warns about. The dashboard never parses untrusted spatial
+# references (coordinates are numeric lat/lon with hardcoded SRIDs, and
+# geospatial queries run in PostGIS), so the warning is silenced as a
+# documented risk acceptance.
+SILENCED_SYSTEM_CHECKS = ['gis.W001']
+
 # Internationalization
 # https://docs.djangoproject.com/en/2.1/topics/i18n/
 
