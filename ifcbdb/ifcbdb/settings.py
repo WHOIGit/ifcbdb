@@ -122,8 +122,6 @@ TIME_ZONE = 'UTC'
 
 USE_I18N = True
 
-USE_L10N = True
-
 USE_TZ = True
 
 # scheduled tasks
@@ -151,9 +149,6 @@ LOGIN_REDIRECT_URL = 'secure:index'
 LOGOUT_REDIRECT_URL = 'secure:login'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
-
-# local settings configured externally
-IFCB_PASSWORD_KEY = 'ignore'
 
 _HOST = os.getenv('NGINX_HOST', 'localhost')
 _HTTPS_PORT = os.getenv('NGINX_HTTPS_PORT', '443')
