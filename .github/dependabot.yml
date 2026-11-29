@@ -1,0 +1,8 @@
+version: 2
+
+updates:
+  # Keeps pyproject.toml pins and uv.lock in sync via version-bump PRs.
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
