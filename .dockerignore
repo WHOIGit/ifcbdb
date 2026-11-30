@@ -9,3 +9,6 @@ nginx
 .gitignore
 .git
 **/.git
+.venv
+pyifcb
+static
