@@ -1,3 +1,4 @@
+import waffle
 from django.contrib.auth.models import User, Group
 from dashboard.models import Dataset, Team, TeamDataset, TeamUser
 from .constants import TeamRoles
@@ -80,6 +81,19 @@ def can_access_settings(user):
 
     return has_team_roles(user, [TeamRoles.CAPTAIN, TeamRoles.MANAGER ])
 
+def can_view_users(user):
+    if not user.is_authenticated:
+        return False
+
+    if user.is_superuser or user.is_staff:
+        return True
+
+    if not waffle.switch_is_active("Teams"):
+        return False
+
+    # Team captains and managers have read-only access to view the users on their teams
+    return has_team_roles(user, [TeamRoles.CAPTAIN, TeamRoles.MANAGER, ])
+
 def has_team_roles(user, roles):
     role_values = [role.value for role in roles]
 
@@ -132,6 +146,20 @@ def get_associated_datasets(user, exclude_inactive=True):
         .values_list("dataset_id", flat=True)
 
     return datasets.filter(id__in=dataset_ids)
+
+# These are users that are members of any team this user is associated with
+def get_associated_users(user):
+    if not user.is_authenticated:
+        return User.objects.none()
+
+    if user.is_superuser or user.is_staff:
+        return User.objects.filter(is_active=True)
+
+    teams = user.teams.all()
+
+    return User.objects \
+        .filter(is_active=True, teams__in=teams) \
+        .distinct()
 
 def can_update_bin(user, bin):
     if not user.is_authenticated or not bin:
