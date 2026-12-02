@@ -541,9 +541,12 @@ def edit_user(request, id):
     else:
         form = UserForm(instance=user)
 
-    assigned_teams = TeamUser.objects \
-        .filter(user=user) \
-        .select_related("team", "role")
+    if int(id) > 0:
+        assigned_teams = TeamUser.objects \
+            .filter(user=user) \
+            .select_related("team", "role")
+    else:
+        assigned_teams = TeamUser.objects.none()
 
     return render(request, "secure/edit-user.html", {
         "user": user,
@@ -562,7 +565,7 @@ def edit_team(request, id):
 
     # Non-superadmins (essentially team captains) can only manage their own teams
     if not is_admin:
-        is_team_captain = TeamUser.objects \
+        is_team_captain = not is_new and TeamUser.objects \
             .filter(team=team) \
             .filter(user=request.user) \
             .filter(role_id=TeamRoles.CAPTAIN.value) \
@@ -625,10 +628,13 @@ def edit_team(request, id):
     else:
         form = TeamForm(instance=team)
 
-    team_users = TeamUser.objects \
-        .filter(team=team) \
-        .select_related("user") \
-        .order_by("user__last_name", "user__first_name", "user__username")
+    if is_new:
+        team_users = TeamUser.objects.none()
+    else:
+        team_users = TeamUser.objects \
+            .filter(team=team) \
+            .select_related("user") \
+            .order_by("user__last_name", "user__first_name", "user__username")
 
     all_users = User.objects \
         .filter(is_active=True) \
@@ -645,10 +651,13 @@ def edit_team(request, id):
 
     role_options = TeamRole.objects.all()
 
-    assigned_team_datasets = TeamDataset.objects \
-        .select_related("dataset") \
-        .filter(team=team).order_by("dataset__name") \
-        .order_by("dataset__name")
+    if is_new:
+        assigned_team_datasets = TeamDataset.objects.none()
+    else:
+        assigned_team_datasets = TeamDataset.objects \
+            .select_related("dataset") \
+            .filter(team=team).order_by("dataset__name") \
+            .order_by("dataset__name")
     assigned_datasets_json = json.dumps([
         {
             "name": team_dataset.dataset.name
