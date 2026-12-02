@@ -4,12 +4,25 @@
         <span class="h3-responsive">User Management</span>
     </div>
     <div class="flex-column">
+        {% if is_admin %}
         <a class="btn btn-sm btn-mdb-color" href="{% url 'secure:edit-user' 0 %}"><i class="fas fa-plus magic mr-1"></i> Add New User</a>
+        {% endif %}
     </div>
 </div>
 <hr class="my-2">
 <div class="row py-2 px-3">
     <div class="col">
+        {% if is_teams_enabled %}
+        <div class="d-flex align-items-center ml-auto" style="max-width: 300px;">
+            <label class="mb-0 mr-2" for="team-filter">Team</label>
+            <select id="team-filter" class="form-control form-control-sm">
+                <option value="">All Teams</option>
+                {% for team in team_options %}
+                <option value="{{ team.id }}">{{ team.title|default:team.name }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        {% endif %}
         <table id="users" class="table table-sm table-striped table-bordered" style="width:100%">
             <thead>
                 <tr>
@@ -17,7 +30,12 @@
                     <th>Last Name</th>
                     <th>Username</th>
                     <th>Email</th>
+                    {% if is_teams_enabled %}
+                    <th>Teams</th>
+                    {% endif %}
+                    {% if is_admin %}
                     <th></th>
+                    {% endif %}
                 </tr>
             </thead>
         </table>
@@ -58,42 +76,64 @@
 {% endblock %} {% block scripts %}
 <script>
     let usersTable;
+    const isAdmin = "{{ is_admin }}".toLowerCase() === "true";
+    const isTeamsEnabled = "{{ is_teams_enabled }}".toLowerCase() === "true";
 
     $(function(){
+        const columns = [
+            {
+                data: "first_name"
+            }, // First Name
+            {
+                data: "last_name"
+            }, // Last Name
+            {
+                data: "username"
+            }, // Email
+            {
+                data: "email"
+            }
+        ];
+
+        if (isTeamsEnabled) {
+            columns.push({
+                data: "teams"
+            });
+        }
+
+        if (isAdmin) {
+            columns.push({
+                orderable: false,
+                data: "id",
+                render: function(data) {
+                    return (
+                        "<a class='btn btn-sm btn-mdb-color mr-2' href='/secure/edit-user/" + data + "'>" +
+                        "<i class='fas fa-edit magic mr-1'></i>Edit" +
+                        "</a>" +
+                        "<a class='btn btn-sm btn-mdb-color mr-2 delete-user' href='#' data-id='" + data + "'>" +
+                        "<i class='fas fa-edit magic mr-1'></i>Remove" +
+                        "</a>"
+                    );
+                }
+            });
+        }
+
         usersTable = $('#users').DataTable({
             searching: false,
             lengthChange: false,
             ajax: {
-                url: "{% url 'secure:users_dt' %}"
-            },
-            columns: [
-                {
-                    data: "first_name"
-                }, // First Name
-                {
-                    data: "last_name"
-                }, // Last Name
-                {
-                    data: "username"
-                }, // Email
-                {
-                    data: "email"
-                },
-                {
-                    orderable: false,
-                    data: "id",
-                    render: function(data) {
-                        return (
-                            "<a class='btn btn-sm btn-mdb-color mr-2' href='/secure/edit-user/" + data + "'>" +
-                            "<i class='fas fa-edit magic mr-1'></i>Edit" +
-                            "</a>" +
-                            "<a class='btn btn-sm btn-mdb-color mr-2 delete-user' href='#' data-id='" + data + "'>" +
-                            "<i class='fas fa-edit magic mr-1'></i>Remove" +
-                            "</a>"
-                        );
+                url: "{% url 'secure:users_dt' %}",
+                data: function(d) {
+                    if (isTeamsEnabled) {
+                        d.team = $("#team-filter").val();
                     }
                 }
-            ]
+            },
+            columns: columns
+        });
+
+        $("#team-filter").change(function() {
+            usersTable.ajax.reload(null, true);
         });
 
         $("#users").on("click", ".delete-user", function(e) {
