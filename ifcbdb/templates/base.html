@@ -45,7 +45,7 @@
                 <!-- Left -->
                 <nav class="nav flex-column flex-lg-row">
                     {% dataset_nav %}
-                    {% can_access_settings user as can_access_settings %}
+                    {% can_access_settings request.user as can_access_settings %}
                     {% if can_access_settings %}
                         <a class="white-text nav-link" href="/secure/" title="Settings" data-toggle="tooltip" data-placement="bottom"><span class="h5-responsive fa fa-cog"></span> Settings</a>
                     {% endif %}
@@ -67,7 +67,7 @@
                 <a id="share-button" title="Share" class="flex-md-fill nav-link"><span class="h5-responsive fa fa-share-square"></span> Share</a>
                 {% endif %}
                 {% if user.is_authenticated %}
-                        <a href="{% url 'secure:logout' %}" class="white-text nav-link flex-md-fill" title="Log Out" data-toggle="tooltip" data-placement="bottom"><span class="h5-resonsive fas fa-sign-out-alt"></span> Log Out</a>
+                        <form method="post" action="{% url 'secure:logout' %}" class="flex-md-fill" style="margin:0;padding:0;">{% csrf_token %}<button type="submit" class="white-text nav-link" style="background:none;border:none;font:inherit;cursor:pointer;width:100%;" title="Log Out" data-toggle="tooltip" data-placement="bottom"><span class="h5-resonsive fas fa-sign-out-alt"></span> Log Out</button></form>
                 {% endif %}
                     </nav>
             </div>
@@ -106,7 +106,7 @@
             </li>
                 {% if user.is_authenticated %}
                 <li class="nav-item">
-                    <a class="px-2" href="{% url 'secure:logout' %}">Log Out</a>
+                    <form method="post" action="{% url 'secure:logout' %}" style="display:inline;margin:0;padding:0;">{% csrf_token %}<button type="submit" class="px-2" style="background:none;border:none;font:inherit;cursor:pointer;">Log Out</button></form>
                 </li>
                 {% else %}
                 <li class="nav-item">

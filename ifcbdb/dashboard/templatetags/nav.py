@@ -25,6 +25,9 @@ def app_settings():
 
 @register.simple_tag(takes_context=False)
 def can_access_settings(user):
+    if not user:
+        return False
+
     return auth.can_access_settings(user)
 
 
@@ -33,7 +36,10 @@ def dataset_nav(context):
     is_teams_enabled = waffle.switch_is_active('Teams')
     datasets = Dataset.objects.filter(is_active=True)
     teams = Team.objects.all().order_by("name")
-    dataset_name = context['request'].GET.get("dataset")
+    if not 'request' in context:
+        dataset_name = None
+    else:
+        dataset_name = context['request'].GET.get("dataset")
 
     # If there is a dataset selected, pull the team off of it
     team = None
