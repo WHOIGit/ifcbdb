@@ -32,6 +32,19 @@ If you're terminating TLS at the web proxy layer you can run ifcbdb in HTTP-only
 
 If you don't want to use the image from Docker Hub (for instance, if you've made modifications) you can build it yourself. Once you build and tag the image from the provided Dockerfile, configure the `IFCBDB_IMAGE` parameter in `.env` to refer to your image tag.
 
+### Developing with uv
+
+The dashboard's dependencies are managed with [uv](https://docs.astral.sh/uv/). Dependencies are declared in `pyproject.toml` and locked in `uv.lock`.
+
+To work on the dashboard outside of Docker, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run:
+
+```
+uv sync
+uv run python ifcbdb/manage.py runserver
+```
+
+Note that GeoDjango requires GDAL and PROJ system libraries, so running the dashboard with Docker is usually easier.
+
 ### Notes on ARM platforms (e.g., Apple Silicon)
 
 Note that as of February 2024 the official postgis image in Docker Hub is currently not available for ARM platforms. An alternate image is provided as an example configuration in `dotenv.template`.
