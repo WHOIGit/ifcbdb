@@ -1,0 +1,45 @@
+# Template for local development overrides.
+#
+# Copy this file to docker-compose.override.yml (which is gitignored) and
+# adjust it for your machine. Docker Compose automatically merges
+# docker-compose.override.yml with docker-compose.yml when you run
+# `docker compose up`, so the deployment configuration stays untouched.
+#
+# NOTE: the !override tag used below requires Docker Compose v2.24.0+.
+# On older versions the tag is ignored: volume lists then merge by append
+# and dedup, which still swaps the /static mounts but leaves the base
+# LOCAL_SETTINGS default (/dev/null) shadowing any local_settings.py in
+# the bind-mounted source tree -- upgrade Docker Compose if you use a
+# local_settings.py during development.
+
+services:
+  ifcbdb:
+    # build the image locally instead of pulling the published image
+    build: .
+    image: ifcb-dashboard:dev
+    # run the Django development server (auto-reload)
+    command: python manage.py runserver 0.0.0.0:8000
+    # replace the deployment volumes: bind-mount the dashboard source so
+    # code changes take effect without rebuilding the image
+    volumes: !override
+      - ./ifcbdb:/ifcbdb
+      - ./static:/static
+      - ${PRIMARY_DATA_DIR:-./ifcb_data}:/data
+
+  celery:
+    build: .
+    image: ifcb-dashboard:dev
+    volumes:
+      - ./ifcbdb:/ifcbdb
+
+  nginx:
+    volumes: !override
+      - ${NGINX_TEMPLATE:-./nginx-ssl.conf.template}:/etc/nginx/templates/default.conf.template
+      - ./static:/static
+      - ${SSL_KEY}:/ssl/ssl.key:ro
+      - ${SSL_CERT}:/ssl/ssl.cer:ro
+
+  postgres:
+    # access the database from the host with psql on localhost:5432
+    ports:
+      - "127.0.0.1:5432:5432"

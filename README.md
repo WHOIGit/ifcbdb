@@ -32,6 +32,10 @@ If you're terminating TLS at the web proxy layer you can run ifcbdb in HTTP-only
 
 If you don't want to use the image from Docker Hub (for instance, if you've made modifications) you can build it yourself. Once you build and tag the image from the provided Dockerfile, configure the `IFCBDB_IMAGE` parameter in `.env` to refer to your image tag.
 
+### Local development overrides
+
+For local development, copy `docker-compose.override.yml.template` to `docker-compose.override.yml` and adjust it for your environment (paths, ports). The override file is ignored by git, and Docker Compose automatically merges it with `docker-compose.yml`, building the image from the local Dockerfile, bind-mounting the dashboard source for live reloading, and running the development server. Note that the `!override` tag used in the template requires Docker Compose v2.24 or later. Use `docker compose up --build` to rebuild the image after changing dependencies.
+
 ### Notes on ARM platforms (e.g., Apple Silicon)
 
 Note that as of February 2024 the official postgis image in Docker Hub is currently not available for ARM platforms. An alternate image is provided as an example configuration in `dotenv.template`.
