@@ -105,7 +105,7 @@ class MostRecentBinTests(TestCase):
         response = self.client.get(
             "/most_recent_bin",
             query_params={"dataset": "test-ds"},
-            headers={"X-API-Key": self.raw_key},
+            headers={"Authorization": f"Bearer {self.raw_key}"},
         )
 
         self.assertEqual(response.status_code, 200)
@@ -116,7 +116,7 @@ class MostRecentBinTests(TestCase):
         response = self.client.get(
             "/most_recent_bin",
             query_params={"dataset": "test-ds"},
-            headers={"X-API-Key": self.no_read_key},
+            headers={"Authorization": f"Bearer {self.no_read_key}"},
         )
 
         self.assertEqual(response.status_code, 403)
@@ -125,7 +125,7 @@ class MostRecentBinTests(TestCase):
         response = self.client.get(
             "/most_recent_bin",
             query_params={"dataset": "test-ds"},
-            headers={"X-API-Key": "wrong-key"},
+            headers={"Authorization": "Bearer wrong-key"},
         )
 
         self.assertEqual(response.status_code, 401)

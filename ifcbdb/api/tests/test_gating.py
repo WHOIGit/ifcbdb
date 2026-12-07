@@ -27,13 +27,13 @@ class ApiKeySwitchGatingTests(TestCase):
     @override_switch("DashboardApi", active=False)
     def test_switch_off_valid_key_is_rejected(self):
         "sending an API key while the feature is off fails (401)"
-        r = self.c.get("/ping", headers={"X-API-Key": self.raw_key})
+        r = self.c.get("/ping", headers={"Authorization": f"Bearer {self.raw_key}"})
 
         self.assertEqual(r.status_code, 401)
 
     @override_switch("DashboardApi", active=False)
     def test_switch_off_invalid_key_is_rejected(self):
-        r = self.c.get("/ping", headers={"X-API-Key": "no-such-key"})
+        r = self.c.get("/ping", headers={"Authorization": "Bearer no-such-key"})
 
         self.assertEqual(r.status_code, 401)
 
@@ -75,13 +75,13 @@ class ApiKeySwitchGatingTests(TestCase):
         def required(request):
             return {"identity": request.auth.identity}
 
-        r = TestClient(test_api).get("/required", headers={"X-API-Key": self.raw_key})
+        r = TestClient(test_api).get("/required", headers={"Authorization": f"Bearer {self.raw_key}"})
 
         self.assertEqual(r.status_code, 401)
 
     @override_switch("DashboardApi", active=True)
     def test_switch_on_valid_key_authenticates(self):
-        r = self.c.get("/ping", headers={"X-API-Key": self.raw_key})
+        r = self.c.get("/ping", headers={"Authorization": f"Bearer {self.raw_key}"})
 
         self.assertEqual(r.status_code, 200)
         j = r.json()

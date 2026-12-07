@@ -30,6 +30,11 @@ class OpenApiSpecTests(TestCase):
         op = spec["paths"]["/api/ping"]["get"]
         self.assertIn("ApiKeyAuth", [k for scheme in op["security"] for k in scheme])
 
+    def test_api_key_security_scheme_is_bearer(self):
+        scheme = self._spec()["components"]["securitySchemes"]["ApiKeyAuth"]
+        self.assertEqual(scheme["type"], "http")
+        self.assertEqual(scheme["scheme"], "bearer")
+
     def test_most_recent_bin_in_openapi_spec(self):
         spec = self._spec()
         self.assertIn("/api/most_recent_bin", spec["paths"])
@@ -67,7 +72,7 @@ class PingEndpointTests(TestCase):
         self.assertEqual(j["api_version"], api.version)
 
     def test_ping_with_api_key(self):
-        r = self.client.get("/ping", headers={"X-API-Key": self.raw_key})
+        r = self.client.get("/ping", headers={"Authorization": f"Bearer {self.raw_key}"})
         self.assertEqual(r.status_code, 200)
         j = r.json()
         self.assertTrue(j["authenticated"])
@@ -75,7 +80,7 @@ class PingEndpointTests(TestCase):
         self.assertTrue(j["is_api_key"])
 
     def test_ping_with_invalid_api_key(self):
-        r = self.client.get("/ping", headers={"X-API-Key": "wrong"})
+        r = self.client.get("/ping", headers={"Authorization": "Bearer wrong"})
         self.assertEqual(r.status_code, 401)
 
     def test_ping_with_session_user(self):

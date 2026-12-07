@@ -2,7 +2,7 @@ from django.conf import settings
 
 import waffle
 from ninja.errors import AuthenticationError
-from ninja.security import APIKeyCookie, APIKeyHeader, SessionAuth
+from ninja.security import APIKeyCookie, HttpBearer, SessionAuth
 
 from common.constants import Features
 
@@ -10,8 +10,8 @@ from .models import ApiKey
 from .principals import AnonymousPrincipal, ApiKeyPrincipal, UserPrincipal
 
 
-class ApiKeyAuth(APIKeyHeader):
-    """Per-user API key sent as the `X-API-Key` header.
+class ApiKeyAuth(HttpBearer):
+    """Per-user API key sent as the `Authorization: Bearer <key>` header.
 
     Keys are generated and managed by each user from the dashboard's
     "API Keys" page and stored hashed. An unknown, malformed, revoked,
@@ -23,8 +23,6 @@ class ApiKeyAuth(APIKeyHeader):
     any presented key is rejected (requests without a key are unaffected:
     session users and anonymous callers carry on as before).
     """
-
-    param_name = "X-API-Key"
 
     def authenticate(self, request, key):
         if not key:
