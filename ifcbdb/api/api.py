@@ -27,8 +27,9 @@ api = NinjaAPI(
     description=(
         "REST API for IFCB Dashboard bin, image and dataset data. "
         "Authenticated with a Django session (browser) or a per-user API key "
-        "sent as the `X-API-Key` header (generate one from the dashboard's "
-        "API Keys page; each key carries scopes that are enforced per endpoint)."
+        "sent as the `Authorization: Bearer <key>` header (generate one from "
+        "the dashboard's API Keys page; each key carries scopes that are "
+        "enforced per endpoint)."
     ),
     docs_decorator=_gated_docs,
     throttle=ApiKeyRateThrottle(),

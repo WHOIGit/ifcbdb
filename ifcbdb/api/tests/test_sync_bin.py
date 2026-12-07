@@ -75,7 +75,7 @@ class SyncBinEndpointTests(TestCase):
         r = self.client.get(
             "/sync_bin",
             query_params={"dataset": "test-ds", "bin": "NEW_BIN"},
-            headers={"X-API-Key": self.sync_key},
+            headers={"Authorization": f"Bearer {self.sync_key}"},
         )
 
         self.assertEqual(r.status_code, 200)
@@ -88,7 +88,7 @@ class SyncBinEndpointTests(TestCase):
             r = self.client.get(
                 "/sync_bin",
                 query_params={"dataset": "test-ds", "bin": "EXISTING_BIN"},
-                headers={"X-API-Key": self.sync_key},
+                headers={"Authorization": f"Bearer {self.sync_key}"},
             )
 
         self.assertEqual(r.status_code, 200)
@@ -112,7 +112,7 @@ class SyncBinEndpointTests(TestCase):
         r = self.client.get(
             "/sync_bin",
             query_params={"dataset": "test-ds", "bin": "NEW_BIN"},
-            headers={"X-API-Key": self.read_key},
+            headers={"Authorization": f"Bearer {self.read_key}"},
         )
         self.assertEqual(r.status_code, 403)
 
@@ -134,7 +134,7 @@ class SyncBinEndpointTests(TestCase):
         r = self.client.get(
             "/sync_bin",
             query_params={"dataset": "test-ds", "bin": "NEW_BIN"},
-            headers={"X-API-Key": self.plains_sync_key},
+            headers={"Authorization": f"Bearer {self.plains_sync_key}"},
         )
         self.assertEqual(r.status_code, 403)
 
@@ -142,7 +142,7 @@ class SyncBinEndpointTests(TestCase):
         r = self.client.get(
             "/sync_bin",
             query_params={"dataset": "no-such-ds", "bin": "NEW_BIN"},
-            headers={"X-API-Key": self.sync_key},
+            headers={"Authorization": f"Bearer {self.sync_key}"},
         )
         self.assertEqual(r.status_code, 404)
 
@@ -153,7 +153,7 @@ class SyncBinEndpointTests(TestCase):
         r = self.client.get(
             "/sync_bin",
             query_params={"dataset": "test-ds", "bin": "MISSING_BIN"},
-            headers={"X-API-Key": self.sync_key},
+            headers={"Authorization": f"Bearer {self.sync_key}"},
         )
         self.assertEqual(r.status_code, 404)
 
@@ -162,7 +162,7 @@ class SyncBinEndpointTests(TestCase):
         r = self.client.get(
             "/sync_bin",
             query_params={"dataset": "test-ds"},
-            headers={"X-API-Key": self.sync_key},
+            headers={"Authorization": f"Bearer {self.sync_key}"},
         )
         self.assertEqual(r.status_code, 422)
 
@@ -170,6 +170,6 @@ class SyncBinEndpointTests(TestCase):
         r = self.client.get(
             "/sync_bin",
             query_params={"bin": "NEW_BIN"},
-            headers={"X-API-Key": self.sync_key},
+            headers={"Authorization": f"Bearer {self.sync_key}"},
         )
         self.assertEqual(r.status_code, 422)

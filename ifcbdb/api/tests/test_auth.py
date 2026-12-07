@@ -81,7 +81,13 @@ class OptionalAuthTests(SimpleTestCase):
         self.assertFalse(j["is_api_key"])
 
     def test_empty_key_header_falls_through(self):
-        r = self.c.get("/ping", headers={"X-API-Key": ""})
+        r = self.c.get("/ping", headers={"Authorization": "Bearer"})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json()["identity"], "anonymous")
+
+    def test_non_bearer_authorization_falls_through(self):
+        "an Authorization header with another scheme is not an API-key attempt"
+        r = self.c.get("/ping", headers={"Authorization": "Basic dXNlcjpwYXNz"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(r.json()["identity"], "anonymous")
 
@@ -131,7 +137,7 @@ class ApiKeyAuthTests(TestCase):
         )
 
     def test_valid_api_key(self):
-        r = self.c.get("/ping", headers={"X-API-Key": self.raw_key})
+        r = self.c.get("/ping", headers={"Authorization": f"Bearer {self.raw_key}"})
         self.assertEqual(r.status_code, 200)
         j = r.json()
         self.assertEqual(
@@ -141,49 +147,49 @@ class ApiKeyAuthTests(TestCase):
         self.assertTrue(j["is_api_key"])
 
     def test_key_accepted_on_required_endpoint(self):
-        r = self.c.get("/required", headers={"X-API-Key": self.raw_key})
+        r = self.c.get("/required", headers={"Authorization": f"Bearer {self.raw_key}"})
         self.assertEqual(r.status_code, 200)
         self.assertEqual(
             r.json()["identity"], f"api-key:{self.user.username}:{self.api_key.name}"
         )
 
     def test_invalid_api_key(self):
-        r = self.c.get("/ping", headers={"X-API-Key": "wrong"})
+        r = self.c.get("/ping", headers={"Authorization": "Bearer wrong"})
         self.assertEqual(r.status_code, 401)
 
     def test_malformed_api_key(self):
-        r = self.c.get("/ping", headers={"X-API-Key": "no-dot-in-me"})
+        r = self.c.get("/ping", headers={"Authorization": "Bearer no-dot-in-me"})
         self.assertEqual(r.status_code, 401)
 
     def test_revoked_api_key(self):
         self.api_key.revoked = True
         self.api_key.save(update_fields=["revoked"])
 
-        r = self.c.get("/ping", headers={"X-API-Key": self.raw_key})
+        r = self.c.get("/ping", headers={"Authorization": f"Bearer {self.raw_key}"})
         self.assertEqual(r.status_code, 401)
 
     def test_expired_api_key(self):
         self.api_key.expires_at = timezone.now() - timedelta(days=1)
         self.api_key.save(update_fields=["expires_at"])
 
-        r = self.c.get("/ping", headers={"X-API-Key": self.raw_key})
+        r = self.c.get("/ping", headers={"Authorization": f"Bearer {self.raw_key}"})
         self.assertEqual(r.status_code, 401)
 
     def test_inactive_owner_rejected(self):
         self.user.is_active = False
         self.user.save(update_fields=["is_active"])
 
-        r = self.c.get("/ping", headers={"X-API-Key": self.raw_key})
+        r = self.c.get("/ping", headers={"Authorization": f"Bearer {self.raw_key}"})
         self.assertEqual(r.status_code, 401)
 
     def test_tampered_secret_rejected(self):
         prefix, _, _ = self.raw_key.partition(".")
-        r = self.c.get("/ping", headers={"X-API-Key": f"{prefix}.forged-secret"})
+        r = self.c.get("/ping", headers={"Authorization": f"Bearer {prefix}.forged-secret"})
         self.assertEqual(r.status_code, 401)
 
     def test_last_used_recorded(self):
         self.assertIsNone(self.api_key.last_used_at)
-        self.c.get("/ping", headers={"X-API-Key": self.raw_key})
+        self.c.get("/ping", headers={"Authorization": f"Bearer {self.raw_key}"})
         self.api_key.refresh_from_db()
         self.assertIsNotNone(self.api_key.last_used_at)
 
@@ -379,9 +385,9 @@ class ApiKeyThrottleEndToEndTests(TestCase):
         throttle.cache = LocMemCache("throttle-e2e", {})
         c = TestClient(build_api(throttle=throttle))
         for _ in range(3):
-            r = c.get("/ping", headers={"X-API-Key": raw_key})
+            r = c.get("/ping", headers={"Authorization": f"Bearer {raw_key}"})
             self.assertEqual(r.status_code, 200)
-        r = c.get("/ping", headers={"X-API-Key": raw_key})
+        r = c.get("/ping", headers={"Authorization": f"Bearer {raw_key}"})
         self.assertEqual(r.status_code, 429)
 
     def test_anonymous_not_throttled_end_to_end(self):
