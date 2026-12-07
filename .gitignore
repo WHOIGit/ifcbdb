@@ -116,6 +116,7 @@ pg_data
 ifcb_data
 static
 local_settings.py
+docker-compose.override.yml
 
 .DS_Store
 .vscode
