@@ -1,4 +1,5 @@
 from common import auth as site_auth
+from django.contrib.auth.models import AnonymousUser
 
 from .principals import is_anonymous_principal, is_api_key_principal, is_user_principal
 from .scopes import BIN_READ, BIN_SYNC
@@ -26,6 +27,19 @@ def can_update_bin(principal, bin):
     if is_user_principal(principal):
         return site_auth.can_update_bin(principal.user, bin)
     return False
+
+
+def principal_user(principal):
+    """
+    The Django user whose access rules apply for this principal: session users and API key owners
+    map to their underlying user, and anonymous callers map to an anonymous user. This is the
+    bridge between API principals and the site's read-level access rules (see common.auth)
+    """
+
+    if is_user_principal(principal) or is_api_key_principal(principal):
+        return principal.user
+
+    return AnonymousUser()
 
 
 def can_read_bin(principal):

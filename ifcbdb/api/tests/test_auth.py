@@ -1,7 +1,7 @@
 from datetime import timedelta
 from unittest.mock import Mock
 
-from django.contrib.auth.models import User
+from django.contrib.auth.models import AnonymousUser, User
 from django.core.cache.backends.locmem import LocMemCache
 from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
@@ -293,6 +293,29 @@ class PrincipalsTests(SimpleTestCase):
         self.assertFalse(principal.is_authenticated)
         self.assertFalse(principal.is_api_key)
         self.assertEqual(principal.identity, "anonymous")
+
+
+class PrincipalUserTests(SimpleTestCase):
+    # The API's principal-to-user mapping, which bridges API principals to the site's access rules
+
+    def test_user_principal_maps_to_its_user(self):
+        from api import permissions
+
+        user = make_owner(username="session")
+        self.assertIs(permissions.principal_user(UserPrincipal(user)), user)
+
+    def test_api_key_principal_maps_to_its_owner(self):
+        from api import permissions
+
+        key = make_key(prefix="abcd1234")
+        self.assertIs(permissions.principal_user(ApiKeyPrincipal(key)), key.user)
+
+    def test_anonymous_principal_maps_to_an_anonymous_user(self):
+        from api import permissions
+
+        user = permissions.principal_user(AnonymousPrincipal())
+        self.assertIsInstance(user, AnonymousUser)
+        self.assertFalse(user.is_authenticated)
 
 
 class ScopesTests(SimpleTestCase):
