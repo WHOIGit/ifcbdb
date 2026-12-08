@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from django import forms
 from django.contrib.auth.models import User, Group
+from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 import waffle
 from django.utils import timezone
@@ -329,6 +330,72 @@ class UserForm(forms.ModelForm):
     class Meta:
         model = User
         fields = ["id", "first_name", "last_name", "email", "is_superuser",]
+
+        widgets = {
+            "first_name": forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "First Name"}),
+            "last_name": forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "Last Name"}),
+            "email": forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "Email"}),
+        }
+
+class ProfileForm(forms.ModelForm):
+    current_password = forms.CharField(max_length=50, required=False,
+                                       widget=forms.PasswordInput(attrs={"class": "form-control form-control-sm"}))
+    new_password = forms.CharField(max_length=50, required=False,
+                                   widget=forms.PasswordInput(attrs={"class": "form-control form-control-sm"}))
+    confirm_new_password = forms.CharField(max_length=50, required=False,
+                                           widget=forms.PasswordInput(attrs={"class": "form-control form-control-sm"}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields["email"].required = True
+
+    def clean_email(self):
+        email = self.cleaned_data.get("email")
+
+        users = User.objects.filter(email__iexact=email).exclude(id=self.instance.id)
+        if users.exists():
+            raise forms.ValidationError("This email address is already in use.")
+
+        # Usernames are set from email addresses, so guard against a collision there as well
+        usernames = User.objects.filter(username__iexact=email).exclude(id=self.instance.id)
+        if usernames.exists():
+            raise forms.ValidationError("This email address is already in use.")
+
+        return email
+
+    def clean(self):
+        current_password = self.cleaned_data.get("current_password")
+        new_password = self.cleaned_data.get("new_password")
+        confirm_new_password = self.cleaned_data.get("confirm_new_password")
+
+        email_changed = self.cleaned_data.get("email", self.instance.email) != self.instance.email
+        password_changed = bool(new_password)
+
+        if new_password != confirm_new_password:
+            raise forms.ValidationError(
+                "The password fields do not match"
+            )
+
+        if new_password:
+            validate_password(new_password, self.instance)
+
+        if email_changed or password_changed:
+            if not current_password:
+                raise forms.ValidationError(
+                    "Your current password is required to change your email address or password"
+                )
+
+            if not self.instance.check_password(current_password):
+                raise forms.ValidationError(
+                    "Your current password is incorrect"
+                )
+
+        return self.cleaned_data
+
+    class Meta:
+        model = User
+        fields = ["first_name", "last_name", "email",]
 
         widgets = {
             "first_name": forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "First Name"}),
