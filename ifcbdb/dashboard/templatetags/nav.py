@@ -22,17 +22,13 @@ def app_settings():
 
     return mark_safe(settings)
 
+
 @register.simple_tag(takes_context=False)
 def can_access_settings(user):
+    if not user:
+        return False
+
     return auth.can_access_settings(user)
-
-@register.inclusion_tag('dashboard/_dataset_switcher.html')
-def dataset_switcher():
-    datasets = Dataset.objects.all()
-
-    return {
-        "datasets": datasets,
-    }
 
 
 @register.inclusion_tag("dashboard/_dataset-nav.html", takes_context=True)
@@ -40,7 +36,10 @@ def dataset_nav(context):
     is_teams_enabled = waffle.switch_is_active('Teams')
     datasets = Dataset.objects.filter(is_active=True)
     teams = Team.objects.all().order_by("name")
-    dataset_name = context['request'].GET.get("dataset")
+    if not 'request' in context:
+        dataset_name = None
+    else:
+        dataset_name = context['request'].GET.get("dataset")
 
     # If there is a dataset selected, pull the team off of it
     team = None

@@ -425,3 +425,34 @@ a.tstabcollapser:after
 #mosaic-failed p {
     margin:0
 }
+
+/* In the collapsed navbar (below the xl breakpoint), Bootstrap renders
+   dropdown menus in-flow under their nav item, but MDB forces them to
+   position: absolute. That throws the user menu to the right edge of the
+   screen, disconnected from its left-aligned nav item. Restore the
+   static, full-width behavior on mobile. */
+@media (max-width: 1199.98px) {
+    .navbar .dropdown-menu {
+        position: static !important;
+        float: none;
+    }
+}
+
+#user-menu .dropdown-item {
+    padding: 0.125rem 1rem;
+}
+
+#user-menu .dropdown-divider {
+    margin: 0.25rem 0;
+}
+
+#user-menu button.dropdown-item {
+    font-size: 0.9375rem;
+    font-weight: 300;
+}
+
+#user-menu form {
+    width: auto;
+    margin: 0;
+    padding: 0;
+}

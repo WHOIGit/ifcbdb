@@ -31,6 +31,7 @@ ALLOWED_HOSTS = []
 INSTALLED_APPS = [
     'dashboard.apps.DashboardConfig',
     'secure.apps.SecureConfig',
+    'api.apps.ApiConfig',
     'django.contrib.admin',
     'django.contrib.auth',
     'django.contrib.contenttypes',
@@ -113,6 +114,13 @@ CACHES = {
     }
 }
 
+# GDAL 3.6 (Debian bookworm) predates the spatial-reference hardening that
+# gis.W001 warns about. The dashboard never parses untrusted spatial
+# references (coordinates are numeric lat/lon with hardcoded SRIDs, and
+# geospatial queries run in PostGIS), so the warning is silenced as a
+# documented risk acceptance.
+SILENCED_SYSTEM_CHECKS = ['gis.W001']
+
 # Internationalization
 # https://docs.djangoproject.com/en/2.1/topics/i18n/
 
@@ -121,8 +129,6 @@ LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'UTC'
 
 USE_I18N = True
-
-USE_L10N = True
 
 USE_TZ = True
 
@@ -152,9 +158,6 @@ LOGOUT_REDIRECT_URL = 'secure:login'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.AutoField'
 
-# local settings configured externally
-IFCB_PASSWORD_KEY = 'ignore'
-
 _HOST = os.getenv('NGINX_HOST', 'localhost')
 _HTTPS_PORT = os.getenv('NGINX_HTTPS_PORT', '443')
 _HTTP_PORT = os.getenv('NGINX_HTTP_PORT', '80')
@@ -168,6 +171,9 @@ http_origin = f'http://{_HOST}' + (f':{_HTTP_PORT}' if _HTTP_PORT != '80' else '
 CSRF_TRUSTED_ORIGINS = [https_origin, http_origin]
 
 DEFAULT_DATASET = os.getenv('DEFAULT_DATASET', '')
+
+# Django Ninja API configuration
+API_KEY_THROTTLE_RATE = int(os.getenv('API_KEY_THROTTLE_RATE', '600'))
 
 try:
     from .local_settings import *
