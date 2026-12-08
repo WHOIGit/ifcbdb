@@ -21,7 +21,7 @@ dependencies = [
     "pysmb==1.2.15",
     "pyyaml==6.0.3",
     "rectpack==0.2.2",
-    "redis==6.4.0",
+    "redis==8.2.0",
     "requests==2.34.2",
     "scikit-image==0.26.0",
     "scipy==1.18.1",
