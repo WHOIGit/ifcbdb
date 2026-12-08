@@ -1,0 +1,110 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="flex-row d-flex justify-content-between">
+    <div class="flex-column">
+        <span class="h3-responsive">My Profile</span>
+    </div>
+</div>
+<hr class="my-2">
+
+{% if messages %}
+  {% for message in messages %}
+  <p class="alert alert-success">{{ message }}</p>
+  {% endfor %}
+{% endif %}
+
+{% if form.non_field_errors %}
+  <div class="non-field-errors">
+    {% for err in form.non_field_errors %}
+      <p class="alert alert-danger">{{ err }}</p>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<form method="post">
+    {% csrf_token %}
+
+    <div class="row">
+        <div class="{% if is_teams_enabled %}col-md-7{% else %}col-md-12{% endif %}">
+            <div class="form-row">
+                <div class="form-group col">
+                    <label for="id_first_name">First Name</label>
+                    {{ form.first_name }}
+                    {% if form.first_name.errors %}<span class="text-danger">{{ form.first_name.errors.as_text }}</span>{% endif %}
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col">
+                    <label for="id_last_name">Last Name</label>
+                    {{ form.last_name }}
+                    {% if form.last_name.errors %}<span class="text-danger">{{ form.last_name.errors.as_text }}</span>{% endif %}
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col">
+                    <label for="id_email">Email</label>
+                    {{ form.email }}
+                    {% if form.email.errors %}<span class="text-danger">{{ form.email.errors.as_text }}</span>{% endif %}
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col">
+                    <label for="id_current_password">Current Password</label>
+                    {{ form.current_password }}
+                    {% if form.current_password.errors %}<span class="text-danger">{{ form.current_password.errors.as_text }}</span>{% endif %}
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col">
+                    <label for="id_new_password">New Password</label>
+                    {{ form.new_password }}
+                    {% if form.new_password.errors %}<span class="text-danger">{{ form.new_password.errors.as_text }}</span>{% endif %}
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col">
+                    <label for="id_confirm_new_password">Confirm New Password</label>
+                    {{ form.confirm_new_password }}
+                    {% if form.confirm_new_password.errors %}<span class="text-danger">{{ form.confirm_new_password.errors.as_text }}</span>{% endif %}
+                </div>
+            </div>
+            <div class="form-row">
+                <button type="submit" class="btn btn-sm btn-mdb-color">Save</button>
+            </div>
+        </div>
+        {% if is_teams_enabled %}
+        <div class="col-md-5">
+            <div class="card card-body">
+                <h5>Assigned Teams</h5>
+
+                <table class="table table-sm table-striped table-bordered dataTable">
+                    <thead>
+                        <tr>
+                            <th scope="col">Team</th>
+                            <th scope="col">Role</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in assigned_teams %}
+                        <tr>
+                            <td>{{ item.team.name }}</td>
+                            <td>{{ item.role.name }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="2" class="text-muted">You are not currently assigned to any teams.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+</form>
+
+{% endblock %}

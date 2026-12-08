@@ -74,6 +74,8 @@
                         <a class="dropdown-item" href="/secure/"><span class="fas fa-cog mr-2"></span>Settings</a>
                         <div class="dropdown-divider"></div>
                         {% endif %}
+                        <a class="dropdown-item" href="{% url 'secure:profile' %}"><span class="fas fa-user-edit mr-2"></span>Profile</a>
+                        <div class="dropdown-divider"></div>
                         {% switch 'DashboardApi' %}
                         <a class="dropdown-item" href="{% url 'secure:api-key-management' %}"><span class="fas fa-key mr-2"></span>API Keys</a>
                         <div class="dropdown-divider"></div>
