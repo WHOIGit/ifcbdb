@@ -36,6 +36,19 @@ If you don't want to use the image from Docker Hub (for instance, if you've made
 
 For local development, copy `docker-compose.override.yml.template` to `docker-compose.override.yml` and adjust it for your environment (paths, ports). The override file is ignored by git, and Docker Compose automatically merges it with `docker-compose.yml`, building the image from the local Dockerfile, bind-mounting the dashboard source for live reloading, and running the development server. Note that the `!override` tag used in the template requires Docker Compose v2.24 or later. Use `docker compose up --build` to rebuild the image after changing dependencies.
 
+### Developing with uv
+
+The dashboard's dependencies are managed with [uv](https://docs.astral.sh/uv/). Dependencies are declared in `pyproject.toml` and locked in `uv.lock`.
+
+To work on the dashboard outside of Docker, install [uv](https://docs.astral.sh/uv/getting-started/installation/) and run:
+
+```
+uv sync
+uv run python ifcbdb/manage.py runserver
+```
+
+Note that GeoDjango requires GDAL and PROJ system libraries, so running the dashboard with Docker is usually easier.
+
 ### Notes on ARM platforms (e.g., Apple Silicon)
 
 Note that as of February 2024 the official postgis image in Docker Hub is currently not available for ARM platforms. An alternate image is provided as an example configuration in `dotenv.template`.
