@@ -40,11 +40,13 @@ def index(request):
     can_manage_datasets = auth.can_manage_datasets(request.user)
     can_manage_metadata = auth.can_manage_metadata(request.user)
     can_manage_bins = auth.can_manage_bins(request.user)
+    can_view_users = auth.can_view_users(request.user)
     has_settings_to_manage = request.user.is_superuser or can_manage_teams or can_manage_datasets or \
         can_manage_metadata or can_manage_bins
 
     return render(request, 'secure/index.html', {
         "has_settings_to_manage": has_settings_to_manage,
+        "can_view_users": can_view_users,
         "can_manage_teams": can_manage_teams,
         "can_manage_datasets": can_manage_datasets,
         "can_manage_metadata": can_manage_metadata,
@@ -99,10 +101,22 @@ def tag_management(request):
 
 @login_required
 def user_management(request):
-    if not auth.is_admin(request.user):
+    if not auth.can_view_users(request.user):
         return redirect(reverse("secure:index"))
 
-    return render(request, 'secure/user-management.html')
+    is_teams_enabled = waffle.switch_is_active("Teams")
+    team_options = []
+    if is_teams_enabled:
+        if auth.has_admin_access(request.user):
+            team_options = Team.objects.all().order_by("name")
+        else:
+            team_options = request.user.teams.all().order_by("name")
+
+    return render(request, 'secure/user-management.html', {
+        "is_admin": auth.is_admin(request.user),
+        "is_teams_enabled": is_teams_enabled,
+        "team_options": team_options,
+    })
 
 @login_required
 @waffle_switch('Teams')
@@ -364,10 +378,17 @@ def dt_instruments(request):
 
 
 def dt_users(request):
-    if not auth.is_admin(request.user):
+    if not auth.can_view_users(request.user):
         return HttpResponseForbidden()
 
-    users = User.objects.filter(is_active=True)
+    users = auth.get_associated_users(request.user)
+
+    is_teams_enabled = waffle.switch_is_active("Teams")
+    if is_teams_enabled:
+        team_id = request.GET.get("team", "")
+        if team_id.isdigit():
+            users = users.filter(teams__id=team_id)
+        users = users.prefetch_related("teams")
 
     return JsonResponse({
         "data": [
@@ -377,6 +398,7 @@ def dt_users(request):
                 "first_name": user.first_name,
                 "last_name": user.last_name,
                 "email": user.email,
+                "teams": ", ".join(sorted(team.title or team.name for team in user.teams.all())) if is_teams_enabled else "",
             }
             for user in users
         ]
