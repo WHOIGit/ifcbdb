@@ -68,7 +68,7 @@
                         <span class="h5-responsive fas fa-user-circle mr-1"></span>
                         {% if user.first_name or user.last_name %}{{ user.first_name }} {{ user.last_name }}{% else %}{{ user.username }}{% endif %}
                     </a>
-                    <div class="dropdown-menu dropdown-menu-right" aria-labelledby="userMenu">
+                    <div id="user-menu" class="dropdown-menu dropdown-menu-right" aria-labelledby="userMenu">
                         {% can_access_settings user as can_access_settings %}
                         {% if can_access_settings %}
                         <a class="dropdown-item" href="/secure/"><span class="fas fa-cog mr-2"></span>Settings</a>
@@ -78,7 +78,7 @@
                         <a class="dropdown-item" href="{% url 'secure:api-key-management' %}"><span class="fas fa-key mr-2"></span>API Keys</a>
                         <div class="dropdown-divider"></div>
                         {% endswitch %}
-                        <a class="dropdown-item" href="{% url 'secure:logout' %}"><span class="fas fa-sign-out-alt mr-2"></span>Logout</a>
+                        <form method="post" action="{% url 'secure:logout' %}">{% csrf_token %}<button type="submit" class="dropdown-item"><span class="fas fa-sign-out-alt mr-2"></span>Logout</button></form>
                     </div>
                 </div>
                 {% endif %}
