@@ -18,6 +18,7 @@ urlpatterns = [
     path('user-management', views.user_management, name='user-management'),
     path('team-management', views.team_management, name='team-management'),
     path('edit-user/<int:id>', views.edit_user, name='edit-user'),
+    path('profile', views.profile, name='profile'),
     path('edit-team/<int:id>', views.edit_team, name='edit-team'),
     path('upload-metadata', views.upload_metadata, name='upload-metadata'),
     path('directory-management/<int:dataset_id>', views.directory_management, name='directory-management'),

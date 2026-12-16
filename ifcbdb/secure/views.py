@@ -4,6 +4,8 @@ from datetime import timedelta
 from io import BytesIO
 from itertools import groupby
 from operator import attrgetter
+from django.contrib import messages
+from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User, Group
 from django.db.models import Count
@@ -18,7 +20,7 @@ import pandas as pd
 from dashboard.models import Dataset, Instrument, DataDirectory, Tag, TagEvent, Bin, Comment, AppSettings, Team, \
     TeamUser, TeamDataset, TeamRole, bin_query, bin_management_query, ReservedDatasetName
 from .forms import DatasetForm, InstrumentForm, DirectoryForm, MetadataUploadForm, AppSettingsForm, TagForm, \
-    MergeTagForm, UserForm, TeamForm, BinSearchForm, BinActionForm, ApiKeyForm, EditApiKeyForm
+    MergeTagForm, UserForm, TeamForm, BinSearchForm, BinActionForm, ApiKeyForm, EditApiKeyForm, ProfileForm
 
 from dashboard.accession import export_metadata
 from common import auth
@@ -555,6 +557,41 @@ def edit_user(request, id):
         "user_id": user.id,
         "form": form,
         "assigned_teams": assigned_teams,
+    })
+
+@login_required
+def profile(request):
+    if request.POST:
+        form = ProfileForm(request.POST, instance=request.user)
+        if form.is_valid():
+            instance = form.save(commit=False)
+            instance.username = form.cleaned_data["email"]
+
+            password = form.cleaned_data["new_password"]
+            if password:
+                instance.set_password(password)
+
+            instance.save()
+            update_session_auth_hash(request, instance)
+
+            messages.success(request, "Your profile has been updated.")
+
+            return redirect(reverse("secure:profile"))
+    else:
+        form = ProfileForm(instance=request.user)
+
+    is_teams_enabled = waffle.switch_is_active("Teams")
+
+    assigned_teams = []
+    if is_teams_enabled:
+        assigned_teams = TeamUser.objects \
+            .filter(user=request.user) \
+            .select_related("team", "role")
+
+    return render(request, "secure/profile.html", {
+        "form": form,
+        "assigned_teams": assigned_teams,
+        "is_teams_enabled": is_teams_enabled,
     })
 
 @login_required

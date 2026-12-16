@@ -1,13 +1,14 @@
 from datetime import timedelta
 
 from django.contrib.auth.models import User
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from waffle.testutils import override_switch
 
 from api.models import ApiKey
 from api.scopes import BIN_READ, BIN_SYNC
+from dashboard.models import Team, TeamRole, TeamUser
 
 
 @override_switch("DashboardApi", active=True)
@@ -467,6 +468,12 @@ class UserNavMenuTests(TestCase):
         self.assertContains(r, "API Keys")
         self.assertContains(r, reverse("secure:logout"))
 
+# Waffle caches switch lookups on the default cache, which points at the memcached
+# container shared with the running dev server. Overriding a switch to its default
+# (inactive) state does not flush that cache, so a stale value left by the dev
+# server can leak through; use a local cache so the gating tests below are
+# deterministic.
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
 class ApiKeyGatingTests(TestCase):
     "API key management is gated behind the DashboardApi waffle switch."
 
@@ -541,3 +548,143 @@ class ApiKeyGatingTests(TestCase):
         r = self.client.get(reverse("secure:index"))
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "/secure/api-keys")
+
+
+# Waffle caches switch lookups on the default cache, which points at the memcached
+# container shared with the running dev server; use a local cache so the Teams
+# gating assertions below are deterministic.
+@override_settings(CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}})
+class ProfilePageTests(TestCase):
+    "Self-service profile page: names, email/login ID, password, and the teams panel."
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            "old@example.com", email="old@example.com",
+            first_name="Old", last_name="Name", password="pw",
+        )
+        self.client.force_login(self.user)
+
+    def _profile_post(self, **overrides):
+        data = {
+            "first_name": "Old",
+            "last_name": "Name",
+            "email": "old@example.com",
+            "current_password": "",
+            "new_password": "",
+            "confirm_new_password": "",
+        }
+        data.update(overrides)
+        return self.client.post(reverse("secure:profile"), data)
+
+    def test_requires_login(self):
+        anon = Client()
+        r = anon.get(reverse("secure:profile"))
+        self.assertEqual(r.status_code, 302)
+        self.assertIn("login", r.url)
+
+    def test_renders_own_details(self):
+        r = self.client.get(reverse("secure:profile"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "My Profile")
+        self.assertContains(r, "old@example.com")
+        self.assertContains(r, reverse("secure:profile"))  # nav menu item
+        self.assertContains(r, "dropdown-divider", count=1)  # Profile carries the only separator for a regular user
+
+    def test_name_change_needs_no_password(self):
+        r = self._profile_post(first_name="New")
+        self.assertEqual(r.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, "New")
+
+    def test_save_shows_confirmation(self):
+        "a successful save flashes a confirmation banner on the next page load"
+        r = self._profile_post(first_name="New")
+        self.assertEqual(r.status_code, 302)
+        r = self.client.get(reverse("secure:profile"))
+        self.assertContains(r, "Your profile has been updated.")
+        r = self.client.get(reverse("secure:profile"))  # shown once, not on every load
+        self.assertNotContains(r, "Your profile has been updated.")
+
+    def test_email_change_requires_current_password(self):
+        r = self._profile_post(email="new@example.com")
+        self.assertEqual(r.status_code, 200)  # re-rendered with errors
+        self.assertContains(r, "current password is required")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "old@example.com")
+
+    def test_email_change_with_wrong_password(self):
+        r = self._profile_post(email="new@example.com", current_password="nope")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "current password is incorrect")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "old@example.com")
+
+    def test_email_change_updates_login_id(self):
+        "usernames are derived from email addresses, so changing email changes the login ID"
+        r = self._profile_post(email="new@example.com", current_password="pw")
+        self.assertEqual(r.status_code, 302)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "new@example.com")
+        self.assertEqual(self.user.username, "new@example.com")
+
+    def test_duplicate_email_rejected_case_insensitively(self):
+        User.objects.create_user("taken@example.com", email="TAKEN@example.com", password="pw")
+        r = self._profile_post(email="taken@example.com", current_password="pw")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "already in use")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.email, "old@example.com")
+
+    def test_password_change_requires_current_password(self):
+        r = self._profile_post(new_password="tr3mendous-pass", confirm_new_password="tr3mendous-pass")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "current password is required")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("pw"))
+
+    def test_password_mismatch_rejected(self):
+        r = self._profile_post(current_password="pw", new_password="tr3mendous-pass", confirm_new_password="different")
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "password fields do not match")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("pw"))
+
+    def test_weak_new_password_rejected(self):
+        "new passwords go through the project's AUTH_PASSWORD_VALIDATORS"
+        r = self._profile_post(current_password="pw", new_password="1234", confirm_new_password="1234")
+        self.assertEqual(r.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("pw"))
+
+    def test_password_change_keeps_session(self):
+        "changing a password must not log the user out (update_session_auth_hash)"
+        r = self._profile_post(current_password="pw", new_password="tr3mendous-pass",
+                               confirm_new_password="tr3mendous-pass")
+        self.assertEqual(r.status_code, 302)
+        r = self.client.get(reverse("secure:profile"))
+        self.assertEqual(r.status_code, 200)  # still logged in
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("tr3mendous-pass"))
+
+    @override_switch("Teams", active=False)
+    def test_teams_panel_hidden_when_switch_off(self):
+        r = self.client.get(reverse("secure:profile"))
+        self.assertEqual(r.status_code, 200)
+        self.assertNotContains(r, "Assigned Teams")
+
+    @override_switch("Teams", active=True)
+    def test_teams_panel_shows_assignments(self):
+        team = Team.objects.create(name="lab-crew")
+        role = TeamRole.objects.get(name="Captain")  # seeded by dashboard migration 0043
+        TeamUser.objects.create(user=self.user, team=team, role=role)
+        r = self.client.get(reverse("secure:profile"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Assigned Teams")
+        self.assertContains(r, "lab-crew")
+        self.assertContains(r, "Captain")
+
+    @override_switch("Teams", active=True)
+    def test_teams_panel_shows_message_without_assignments(self):
+        r = self.client.get(reverse("secure:profile"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "not currently assigned to any teams")
