@@ -304,10 +304,19 @@ def bin_management_query(
     )
     return bin_qs
 
+# Access levels, applied to both datasets and bins. Public is the default, and matches the
+#   site's historical behavior where all data is visible to everyone, including anonymous users
+class Access(models.TextChoices):
+    PUBLIC = 'public', 'Public'
+    RESTRICTED = 'restricted', 'Restricted'
+    PRIVATE = 'private', 'Private'
+
 class Dataset(models.Model):
     name = models.CharField(max_length=64, unique=True)
     title = models.CharField(max_length=256)
     is_active = models.BooleanField(blank=False, null=False, default=True)
+    # access level; bins accessioned into this dataset inherit this value
+    access = models.CharField(max_length=16, choices=Access.choices, default=Access.PUBLIC)
 
     # for fixed deployment
     location = PointField(null=True, blank=True)
@@ -532,6 +541,8 @@ class Bin(models.Model):
     qc_bad = models.BooleanField(default=False) # is this bin invalid
     qc_no_rois = models.BooleanField(default=False)
     skip = models.BooleanField(default=False) # user wants to ignore this file
+    # access level; public by default (see the Access class above)
+    access = models.CharField(max_length=16, choices=Access.choices, default=Access.PUBLIC)
     # metadata JSON
     metadata_json = models.CharField(max_length=8192, default='{}', db_column='metadata')
     # metrics
