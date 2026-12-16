@@ -335,6 +335,13 @@
                               <form class="form form-row">
 
                                 <div class="form-group mr-2">
+                                  <label>Plot Type</label>
+                                  <select id="plot-mode" class="form-control">
+                                    <option value="scatter">Scatter</option>
+                                    <option value="density">Density</option>
+                                  </select>
+                                </div>
+                                <div class="form-group mr-2">
                                   <label>X Axis</label>
                                   <select id="plot-x-axis" class="form-control" style="width:150px"></select>
                                 </div>
@@ -1168,6 +1175,7 @@ $(function() {
     }
 
     function updatePlot() {
+        var plotMode = $("#plot-mode").val();
         var xAxis = $("#plot-x-axis").val();
         var yAxis = $("#plot-y-axis").val();
         var xType = $("#plot-x-type").val();
@@ -1247,8 +1255,55 @@ $(function() {
             }
         };
 
+        if (plotMode === "density") {
+            var densityX = [];
+            var densityY = [];
+            for (var i = 0; i < xData.length; i++) {
+                var xValue = xData[i];
+                var yValue = yData[i];
+                if (!Number.isFinite(xValue) || !Number.isFinite(yValue)) {
+                    continue;
+                }
+                if ((xType === "log" && xValue <= 0) || (yType === "log" && yValue <= 0)) {
+                    continue;
+                }
+                densityX.push(xType === "log" ? Math.log10(xValue) : xValue);
+                densityY.push(yType === "log" ? Math.log10(yValue) : yValue);
+            }
+
+            trace = [{
+                x: densityX,
+                y: densityY,
+                type: 'histogram2d',
+                nbinsx: 120,
+                nbinsy: 120,
+                colorscale: [
+                    [0, 'rgba(0,0,0,0)'],
+                    [1e-6, '#d4eef3'],
+                    [0.15, '#38b2cc'],
+                    [0.5, '#0e7490'],
+                    [1, '#062c3d']
+                ],
+                colorbar: { title: { text: 'count' }, thickness: 12 },
+                hovertemplate: 'x=%{x}<br>y=%{y}<br>n=%{z}<extra></extra>'
+            }];
+            layout.xaxis.type = "linear";
+            layout.yaxis.type = "linear";
+            layout.xaxis.fixedrange = false;
+            layout.yaxis.fixedrange = false;
+            layout.yaxis.scaleanchor = false;
+            layout.xaxis.title.text = (xType === "log" ? "log₁₀ " : "") + xAxis;
+            layout.yaxis.title.text = (yType === "log" ? "log₁₀ " : "") + yAxis;
+            layout.dragmode = "zoom";
+            config.modeBarButtonsToRemove.push("select2d", "lasso2d");
+
+            $("#plotImages").toggleClass("d-none", true);
+            $("#too-many-images").toggle(false);
+            $("#plot-images").empty();
+        }
+
         // Special handling of the x axis on ROI x/y plots
-        if (xAxis === "roi_x" || xAxis == "roi_y") {
+        if (plotMode !== "density" && (xAxis === "roi_x" || xAxis == "roi_y")) {
             var xMax = (xAxis == "roi_x" ? 1400 : 1050);
             layout.xaxis.autorange = false;
             layout.xaxis.fixedrange = true;
@@ -1256,7 +1311,7 @@ $(function() {
         }
 
         // Special handling of the y axis on ROI x/y plots
-        if (yAxis === "roi_x" || yAxis == "roi_y") {
+        if (plotMode !== "density" && (yAxis === "roi_x" || yAxis == "roi_y")) {
             var yMax = (yAxis == "roi_x" ? 1400 : 1050);
             layout.yaxis.autorange = false;
             layout.yaxis.fixedrange = true;
@@ -1264,7 +1319,7 @@ $(function() {
         }
 
         // Special handling of some pairs of x/y axis to force an aspect ratio
-        if (canUseFixedAspectRatio(xAxis) && canUseFixedAspectRatio(yAxis)) {
+        if (plotMode !== "density" && canUseFixedAspectRatio(xAxis) && canUseFixedAspectRatio(yAxis)) {
             layout.yaxis.scaleanchor = "x";
             layout.yaxis.scaleratio = 1;
         }
@@ -1277,7 +1332,15 @@ $(function() {
         $("#plot-x-max").val(layout.xaxis.range[1])
         $("#plot-y-max").val(layout.yaxis.range[1])
 
+        if (plotMode === "density") {
+            return;
+        }
+
         $("#plot")[0].on('plotly_click', function(data){
+            if ($("#plot-mode").val() === "density") {
+                return;
+            }
+
             $("#plotImages").toggleClass("d-none", false);
             var pts = '';
             for(var i=0; i < data.points.length; i++){
@@ -1300,7 +1363,7 @@ $(function() {
 
         // When changing tools, clear any existing selection (and shown images)
         $("#plot")[0].addEventListener('click', function(event) {
-            if ($(event.target).parents(".modebar").length > 0) {
+            if ($("#plot-mode").val() !== "density" && $(event.target).parents(".modebar").length > 0) {
                 $("#plotImages").toggleClass("d-none", true);
                 $("#too-many-images").toggle(false);
                 $("#plot-images").empty();
@@ -1310,6 +1373,10 @@ $(function() {
         });
 
         $("#plot")[0].on("plotly_selected", function(data){
+            if ($("#plot-mode").val() === "density") {
+                return;
+            }
+
             var urls = [];
             var maxImages = false;
             for(var i = 0; i < data.points.length; i++){
@@ -1342,7 +1409,7 @@ $(function() {
         });
     }
 
-    $("#plot-x-axis, #plot-y-axis, #plot-x-offset, #plot-y-offset").change(function(e){
+    $("#plot-mode, #plot-x-axis, #plot-y-axis, #plot-x-offset, #plot-y-offset").change(function(e){
         updatePlot();
     });
 

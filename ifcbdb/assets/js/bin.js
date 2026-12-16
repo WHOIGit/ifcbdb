@@ -116,6 +116,13 @@ function showWorkspace(workspace) {
     $("#image-tab-content").toggleClass("d-none", !(workspace == "mosaic"));
     $("#plot-tab-content").toggleClass("d-none", !(workspace == "plot"));
 
+    if (workspace == "plot") {
+        var plot = $("#plot")[0];
+        if (plot && plot.layout) {
+            setTimeout(function() { Plotly.Plots.resize(plot); }, 100);
+        }
+    }
+
     // After showing the map, Leaflet needs to have invalidateSize called to recalculate the
     //   dimensions of the map container (it cannot determine it when the container is hidden
     if (workspace == "map") {
