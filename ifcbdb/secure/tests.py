@@ -7,6 +7,8 @@ from django.utils import timezone
 from waffle.testutils import override_switch
 
 from api.models import ApiKey
+from common.constants import EMBARGO_BASIS_ACCESSION, EMBARGO_BASIS_SAMPLE
+from dashboard.models import Dataset
 from api.scopes import BIN_READ, BIN_SYNC
 
 
@@ -541,3 +543,168 @@ class ApiKeyGatingTests(TestCase):
         r = self.client.get(reverse("secure:index"))
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "/secure/api-keys")
+
+
+@override_switch("Embargoes", active=True)
+class DatasetEmbargoEditTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user("admin", password="pw", is_superuser=True)
+        self.dataset = Dataset.objects.create(name="mvco", title="MVCO")
+
+    def _edit(self, embargo_offset_days, embargo_basis=EMBARGO_BASIS_ACCESSION, embargo_enabled=True):
+        self.client.force_login(self.admin)
+        data = {"name": self.dataset.name, "title": self.dataset.title,
+                "is_active": "on", "embargo_offset_days": embargo_offset_days,
+                "embargo_basis": embargo_basis}
+        if embargo_enabled:
+            data["embargo_enabled"] = "on"
+        return self.client.post(reverse("secure:edit-dataset", args=[self.dataset.id]), data)
+
+    def test_embargo_hint_always_shown(self):
+        # The "only applies to future accessions" note is a permanent fixture next to the fields,
+        #   shown whenever the settings are visible - not just after saving
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("secure:edit-dataset", args=[self.dataset.id]))
+        self.assertContains(r, "only apply to bins accessioned after the change")
+
+    def test_embargo_offset_change(self):
+        r = self._edit("14")
+        self.assertRedirects(r, reverse("secure:edit-dataset", args=[self.dataset.id]) + "?status=updated")
+        self.dataset.refresh_from_db()
+        self.assertEqual(self.dataset.embargo_offset_days, 14)
+        self.assertEqual(self.dataset.embargo_basis, EMBARGO_BASIS_ACCESSION)
+
+    def test_embargo_checkbox_state_follows_saved_offset(self):
+        self.client.force_login(self.admin)
+
+        # No offset yet: the checkbox renders unchecked
+        r = self.client.get(reverse("secure:edit-dataset", args=[self.dataset.id]))
+        self.assertContains(r, 'id="id_embargo_enabled"')
+        self.assertNotContains(r, 'id_embargo_enabled" checked')
+
+        self._edit("14")
+
+        # With a saved offset, the checkbox renders checked, with the combined wording
+        r = self.client.get(reverse("secure:edit-dataset", args=[self.dataset.id]))
+        self.assertContains(r, 'id_embargo_enabled" checked')
+        self.assertContains(r, "Embargoed until")
+        self.assertContains(r, "days from")
+
+    def test_embargo_basis_change(self):
+        self._edit("14")
+
+        r = self._edit("14", embargo_basis=EMBARGO_BASIS_SAMPLE)
+        self.assertRedirects(r, reverse("secure:edit-dataset", args=[self.dataset.id]) + "?status=updated")
+        self.dataset.refresh_from_db()
+        self.assertEqual(self.dataset.embargo_basis, EMBARGO_BASIS_SAMPLE)
+
+    def test_other_field_edits_leave_embargo_unchanged(self):
+        self._edit("14", embargo_basis=EMBARGO_BASIS_SAMPLE)
+
+        # Saving the same offset/basis again (or editing other fields) does not disturb the embargo
+        r = self._edit("14", embargo_basis=EMBARGO_BASIS_SAMPLE)
+        self.assertRedirects(r, reverse("secure:edit-dataset", args=[self.dataset.id]) + "?status=updated")
+        self.dataset.refresh_from_db()
+        self.assertEqual(self.dataset.embargo_offset_days, 14)
+
+        r = self.client.post(
+            reverse("secure:edit-dataset", args=[self.dataset.id]),
+            {"name": self.dataset.name, "title": "MVCO, revised", "is_active": "on",
+             "embargo_offset_days": "14", "embargo_basis": EMBARGO_BASIS_SAMPLE,
+             "embargo_enabled": "on"},
+        )
+        self.assertRedirects(r, reverse("secure:edit-dataset", args=[self.dataset.id]) + "?status=updated")
+        self.dataset.refresh_from_db()
+        self.assertEqual(self.dataset.title, "MVCO, revised")
+        self.assertEqual(self.dataset.embargo_offset_days, 14)
+
+    def test_unchecking_embargo_clears_it(self):
+        self._edit("14")
+
+        # The checkbox is the source of truth: unchecking it clears the embargo
+        r = self._edit("", embargo_enabled=False)
+        self.assertRedirects(r, reverse("secure:edit-dataset", args=[self.dataset.id]) + "?status=updated")
+        self.dataset.refresh_from_db()
+        self.assertIsNone(self.dataset.embargo_offset_days)
+        self.assertIsNone(self.dataset.embargo_basis)
+
+    def test_unchecking_clears_even_with_submitted_value(self):
+        # A stale value submitted alongside an unchecked box is still discarded
+        self._edit("14")
+
+        r = self._edit("14", embargo_enabled=False)
+        self.dataset.refresh_from_db()
+        self.assertIsNone(self.dataset.embargo_offset_days)
+        self.assertIsNone(self.dataset.embargo_basis)
+
+    def test_enabled_without_days_rejected(self):
+        self._edit("14")
+
+        r = self._edit("", embargo_enabled=True)
+        self.assertEqual(r.status_code, 200)  # form re-rendered with errors
+        self.dataset.refresh_from_db()
+        self.assertEqual(self.dataset.embargo_offset_days, 14)
+        self.assertContains(r, "Please enter a number of days for the embargo")
+
+    def test_negative_embargo_offset_rejected(self):
+        self._edit("14")
+
+        r = self._edit("-5")
+        self.assertEqual(r.status_code, 200)  # form re-rendered with errors
+        self.dataset.refresh_from_db()
+        self.assertEqual(self.dataset.embargo_offset_days, 14)
+
+
+class DatasetCreateTests(TestCase):
+    # The create form (id=0) is bound to an unsaved Dataset; nothing in that flow may pass it to a
+    #   related filter (Django raises "Model instances passed to related filters must be saved")
+    def setUp(self):
+        self.admin = User.objects.create_user("admin", password="pw", is_superuser=True)
+
+    def test_create_page_renders(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("secure:edit-dataset", args=[0]))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Add New Dataset")
+
+    def test_create_dataset(self):
+        self.client.force_login(self.admin)
+        r = self.client.post(
+            reverse("secure:edit-dataset", args=[0]),
+            {"name": "created-dataset", "title": "Created", "is_active": "on"},
+        )
+        dataset = Dataset.objects.get(name="created-dataset")
+        self.assertRedirects(
+            r, reverse("secure:edit-dataset", args=[dataset.id]) + "?status=created")
+        self.assertEqual(dataset.title, "Created")
+
+
+class DatasetEmbargoHiddenTests(TestCase):
+    # While the Embargoes switch is off, the settings are hidden on the edit form, and submissions
+    #   made in that state cannot alter a dataset's existing embargo values
+    def setUp(self):
+        self.admin = User.objects.create_user("admin", password="pw", is_superuser=True)
+        self.dataset = Dataset.objects.create(
+            name="mvco", title="MVCO", embargo_offset_days=14,
+            embargo_basis=EMBARGO_BASIS_ACCESSION)
+
+    def test_settings_hidden_when_switch_off(self):
+        self.client.force_login(self.admin)
+        r = self.client.get(reverse("secure:edit-dataset", args=[self.dataset.id]))
+        self.assertNotContains(r, 'id="id_embargo_enabled"')
+        self.assertNotContains(r, 'id="id_embargo_offset_days"')
+        self.assertNotContains(r, 'id="id_embargo_basis"')
+
+    def test_edit_preserves_embargo_when_switch_off(self):
+        self.client.force_login(self.admin)
+
+        # Including stale embargo values in the post is ignored while the feature is off
+        r = self.client.post(
+            reverse("secure:edit-dataset", args=[self.dataset.id]),
+            {"name": self.dataset.name, "title": "MVCO, revised", "is_active": "on",
+             "embargo_offset_days": "99", "embargo_basis": "sample", "embargo_enabled": "on"},
+        )
+        self.assertRedirects(r, reverse("secure:edit-dataset", args=[self.dataset.id]) + "?status=updated")
+        self.dataset.refresh_from_db()
+        self.assertEqual(self.dataset.embargo_offset_days, 14)
+        self.assertEqual(self.dataset.embargo_basis, EMBARGO_BASIS_ACCESSION)

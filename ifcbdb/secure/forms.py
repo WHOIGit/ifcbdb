@@ -11,7 +11,8 @@ from dashboard.models import Dataset, Instrument, DataDirectory, AppSettings, Ta
     Bin, Team, TeamUser, TeamDataset, \
     DEFAULT_LATITUDE, DEFAULT_LONGITUDE, DEFAULT_ZOOM_LEVEL, normalize_tag_name
 from common import auth
-from common.constants import BinManagementActions, TeamRoles, BinManagementDatasetFilters, BinManagementTeamFilters
+from common.constants import BinManagementActions, TeamRoles, BinManagementDatasetFilters, BinManagementTeamFilters, \
+    Features, EMBARGO_BASIS_ACCESSION
 
 from common.constants import BinManagementTeamFilters, BinManagementDatasetFilters
 
@@ -38,12 +39,15 @@ class DatasetForm(forms.ModelForm):
     ))
     team = forms.ModelChoiceField(queryset=Team.objects.all(), required=False,
                                   widget=forms.Select(attrs={"class": "form-control form-control-sm"}))
+    embargo_enabled = forms.BooleanField(required=False,
+                                         widget=forms.CheckboxInput(attrs={"class": "custom-control-input"}))
 
     class Meta:
         model = Dataset
         fields = [
             "id", "name", "title", "doi", "attribution", "funding", "is_active", "depth",
             "contact_name", "contact_email", "description", "missing_roi_message",
+            "embargo_offset_days", "embargo_basis",
         ]
 
         widgets = {
@@ -58,7 +62,25 @@ class DatasetForm(forms.ModelForm):
             "contact_email": forms.TextInput(attrs={"class": "form-control form-control-sm", "placeholder": "Contact Email"}),
             "description": forms.Textarea(attrs={"class": "form-control form-control-sm summernote", "placeholder": "Description"}),
             "missing_roi_message": forms.Textarea(attrs={"class": "form-control form-control-sm summernote", "placeholder": "Missing ROI Message"}),
+            "embargo_offset_days": forms.NumberInput(attrs={"class": "form-control form-control-sm", "placeholder": "e.g. 14"}),
+            "embargo_basis": forms.Select(attrs={"class": "form-control form-control-sm"}),
         }
+
+    def clean_embargo_offset_days(self):
+        offset = self.cleaned_data["embargo_offset_days"]
+
+        if offset is not None and offset < 0:
+            raise forms.ValidationError("The embargo offset cannot be negative")
+
+        return offset
+
+    def clean(self):
+        cleaned_data = super().clean()
+
+        if cleaned_data.get("embargo_enabled") and not cleaned_data.get("embargo_offset_days"):
+            self.add_error("embargo_offset_days", "Please enter a number of days for the embargo")
+
+        return cleaned_data
 
     def clean_doi(self):
         doi = self.cleaned_data['doi']
@@ -94,9 +116,19 @@ class DatasetForm(forms.ModelForm):
                 self.fields["latitude"].initial = instance.location.y
                 self.fields["longitude"].initial = instance.location.x
 
-            team_dataset = TeamDataset.objects.filter(dataset=instance).first()
-            if team_dataset is not None:
-                self.fields["team"].initial = team_dataset.team
+            # A new, unsaved dataset has no team yet, and related filters reject unsaved instances
+            if instance.pk is not None:
+                team_dataset = TeamDataset.objects.filter(dataset=instance).first()
+                if team_dataset is not None:
+                    self.fields["team"].initial = team_dataset.team
+
+            self.fields["embargo_enabled"].initial = instance.embargo_offset_days is not None
+
+        # Clear any embargo values if the waffle switch is not enabled
+        if not waffle.switch_is_active(Features.EMBARGOES.value):
+            del self.fields["embargo_enabled"]
+            del self.fields["embargo_offset_days"]
+            del self.fields["embargo_basis"]
 
     def save(self, commit=True):
         instance = super(DatasetForm, self).save(commit=False)
@@ -109,6 +141,11 @@ class DatasetForm(forms.ModelForm):
         else:
             instance.location = None
 
+        if "embargo_enabled" in self.cleaned_data and not self.cleaned_data["embargo_enabled"]:
+            instance.embargo_offset_days = None
+            instance.embargo_basis = None
+        elif instance.embargo_offset_days is not None and not instance.embargo_basis:
+            instance.embargo_basis = EMBARGO_BASIS_ACCESSION
 
         if commit:
             instance.save()

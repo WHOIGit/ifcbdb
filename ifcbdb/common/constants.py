@@ -9,6 +9,7 @@ class TeamRoles(Enum):
 class Features(Enum):
     TEAMS = "Teams"
     DASHBOARD_API = "DashboardApi"
+    EMBARGOES = "Embargoes"
 
 
 class BinManagementActions(Enum):
@@ -27,3 +28,12 @@ class BinManagementDatasetFilters(Enum):
 
 class BinManagementTeamFilters(Enum):
     UNASSIGNED = "__unassigned__"
+
+# Embargo basis options for datasets. A dataset's offset in days (Dataset.embargo_offset_days) is
+#   measured from one of these dates when a bin's embargo date is computed at accession time
+EMBARGO_BASIS_SAMPLE = "sample"
+EMBARGO_BASIS_ACCESSION = "accession"
+EMBARGO_BASIS_CHOICES = [
+    (EMBARGO_BASIS_SAMPLE, "Sample date"),
+    (EMBARGO_BASIS_ACCESSION, "Accession date"),
+]

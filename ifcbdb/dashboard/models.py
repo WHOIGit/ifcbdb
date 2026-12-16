@@ -35,7 +35,8 @@ from ifcb.data.files import Fileset, FilesetBin
 from .tasks import mosaic_coordinates_task
 from .mosaic import Mosaic
 
-from common.constants import TeamRoles, BinManagementDatasetFilters, BinManagementTeamFilters
+from common.constants import TeamRoles, BinManagementDatasetFilters, BinManagementTeamFilters, \
+    EMBARGO_BASIS_CHOICES
 
 logger = logging.getLogger(__name__)
 
@@ -323,6 +324,8 @@ class Dataset(models.Model):
     contact_email = models.EmailField(max_length=256, blank=True, null=True)
     description = models.TextField(blank=True, null=True)
     missing_roi_message = models.TextField(blank=True, null=True)
+    embargo_offset_days = models.IntegerField(null=True, blank=True)
+    embargo_basis = models.CharField(max_length=16, choices=EMBARGO_BASIS_CHOICES, null=True, blank=True)
 
     # This model implements a __len__ method, which overrides the default truthiness behavior on an ORM
     #   model. This normally returns True whether the model is saved or not in the database. The logic in
@@ -558,6 +561,7 @@ class Bin(models.Model):
     tags = models.ManyToManyField('Tag', through='TagEvent')
 
     team = models.ForeignKey('Team', blank=True, null=True, on_delete=models.SET_NULL)
+    embargo_date = models.DateField(null=True, blank=True, db_index=True)
 
     MOSAIC_SCALE_FACTORS = [25, 33, 66, 100]
     MOSAIC_VIEW_SIZES = ["640x480", "800x600", "800x1280", "1080x1920"]
