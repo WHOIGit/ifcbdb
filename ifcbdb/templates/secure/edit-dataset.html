@@ -12,7 +12,6 @@
 {% if status %}
 <div class="alert alert-success">Dataset has been {{ status }} successfully</div>
 {% endif %}
-
 <div class="flex-row d-flex justify-content-between">
     <div class="flex-column">
         <span class="h3-responsive">{% if dataset.id > 0 %}Edit Dataset {{ dataset.title }}{% else %}Add New Dataset{% endif %}</span>
@@ -36,11 +35,11 @@
   </div>
 {% endif %}
 
-<div class="row">
-    <div class="col-md-6">
-        <form method="post">
-            {% csrf_token %}
-            {{ form.id }}
+<form method="post">
+    {% csrf_token %}
+    {{ form.id }}
+    <div class="row">
+        <div class="col-md-6">
             <div class="form-row">
                 <div class="form-group col">
                     <div class="col custom-switch">
@@ -95,21 +94,6 @@
             </div>
             <div class="form-row">
                 <div class="form-group col">
-                    <label for="id_doi">Description (optional)</label>
-                    {{ form.description }}
-                    {% if form.description.errors %}<span class="text-danger">{{ form.description.errors.as_text}}</span>{% endif %}
-                </div>
-            </div>
-            <div class="form-row">
-                <div class="form-group col">
-                    <label for="id_missing_roi_message">Missing ROI Message (optional)</label>
-                    {{ form.missing_roi_message }}
-                    {% if form.missing_roi_message.errors %}<span class="text-danger">{{ form.missing_roi_message.errors.as_text}}</span>{% endif %}
-                </div>
-            </div>
-
-            <div class="form-row">
-                <div class="form-group col">
                     <label for="id_doi">DOI (optional)</label>
                     {{ form.doi }}
                     {% if form.doi.errors %}<span class="text-danger">{{ form.doi.errors.as_text}}</span>{% endif %}
@@ -151,44 +135,88 @@
 
         </div>
 
-           <div class="form-row justify-content-end border-top mt-1 pt-1">
-                <a href="{% url 'secure:dataset-management' %}" class="btn btn-sm">Cancel</a>
-                <button type="submit" class="btn btn-sm btn-mdb-color">Save</button>
-            </div>
-        </form>
-    </div>
-    <div class="col-md-6">
-        {% if dataset.id > 0 and request.user.is_superuser %}
-        <div class="card card-body">
-            <span>
-                <button id="sync-button" class="btn btn-sm btn-mdb-color disabled">Sync</button>
-                <button id="cancel-button" class="btn btn-sm btn-mdb-color disabled">Cancel</button>
-                <span class="custom-control custom-switch">
-                    <input type="checkbox" id="newest-only" class="custom-control-input">
-                    <label class="custom-control-label" for="newest-only">newest data only</label>
-                </span>
-            </span>
-            <div id="sync-status" class="d-none py-2">
-                <div><p class="lead">
-                    <span id="sync-spinner" class="d-none">
-                        <i class="fa fa-spinner fa-spin"></i> 
-                    </span>
-                    <span id="sync-state"></span>
-                    <span id="sync-total"></span> bins synced,
-                    <span id="sync-existing"></span> existing / 
-                    <span id="sync-added"></span> new /
-                    <span id="sync-bad"></span> bad
-                </p>
-                </div>
-                <div id="sync-bin-id"></div>
-            </div>
-            <div id="sync-errors-wrapper" class="alert alert-secondary d-none">
-                <ul id="sync-errors" class="fa-ul"></ul>
-            </div>
         </div>
-        {% endif %}
+        <div class="col-md-6">
+            {% if dataset.id > 0 and request.user.is_superuser %}
+            <div class="card card-body mb-3">
+                <span>
+                    <button id="sync-button" class="btn btn-sm btn-mdb-color disabled">Sync</button>
+                    <button id="cancel-button" class="btn btn-sm btn-mdb-color disabled">Cancel</button>
+                    <span class="custom-control custom-switch">
+                        <input type="checkbox" id="newest-only" class="custom-control-input">
+                        <label class="custom-control-label" for="newest-only">newest data only</label>
+                    </span>
+                </span>
+                <div id="sync-status" class="d-none py-2">
+                    <div><p class="lead">
+                        <span id="sync-spinner" class="d-none">
+                            <i class="fa fa-spinner fa-spin"></i> 
+                        </span>
+                        <span id="sync-state"></span>
+                        <span id="sync-total"></span> bins synced,
+                        <span id="sync-existing"></span> existing / 
+                        <span id="sync-added"></span> new /
+                        <span id="sync-bad"></span> bad
+                    </p>
+                    </div>
+                    <div id="sync-bin-id"></div>
+                </div>
+                <div id="sync-errors-wrapper" class="alert alert-secondary d-none">
+                    <ul id="sync-errors" class="fa-ul"></ul>
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="form-row">
+                <div class="form-group col">
+                    <label for="id_doi">Description (optional)</label>
+                    {{ form.description }}
+                    {% if form.description.errors %}<span class="text-danger">{{ form.description.errors.as_text}}</span>{% endif %}
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col">
+                    <label for="id_missing_roi_message">Missing ROI Message (optional)</label>
+                    {{ form.missing_roi_message }}
+                    {% if form.missing_roi_message.errors %}<span class="text-danger">{{ form.missing_roi_message.errors.as_text}}</span>{% endif %}
+                </div>
+            </div>
+
+            {% switch 'Embargoes' %}
+            <fieldset class="border rounded p-3 mb-2">
+                <div class="form-row align-items-center">
+                    <div class="col-md-3">
+                        <div class="custom-switch">
+                            {{ form.embargo_enabled }}
+                            <label class="custom-control-label" for="id_embargo_enabled">Embargoed until</label>
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <label class="sr-only" for="id_embargo_offset_days">Days</label>
+                        {{ form.embargo_offset_days }}
+                        {% if form.embargo_offset_days.errors %}<span class="text-danger">{{ form.embargo_offset_days.errors.as_text }}</span>{% endif %}
+                    </div>
+                    <div class="col-md-2">
+                        days from
+                    </div>
+                    <div class="col-md-4">
+                        <label class="sr-only" for="id_embargo_basis">Basis</label>
+                        {{ form.embargo_basis }}
+                        {% if form.embargo_basis.errors %}<span class="text-danger">{{ form.embargo_basis.errors.as_text }}</span>{% endif %}
+                    </div>
+                </div>
+                <div class="mt-2">
+                    <small class="text-muted">Embargoes only apply to bins accessioned after the change; existing bins will retain their current embargo date.</small>
+                </div>
+            </fieldset>
+            {% endswitch %}
+        </div>
     </div>
-</div>
+    <div class="form-row justify-content-end border-top mt-1 pt-1">
+        <a href="{% url 'secure:dataset-management' %}" class="btn btn-sm">Cancel</a>
+        <button type="submit" class="btn btn-sm btn-mdb-color">Save</button>
+    </div>
+</form>
 
 {% endblock %} {% block scripts %}
 <script src="{% static 'vendor/summernote/summernote-bs4.min.js' %}"></script>
@@ -372,6 +400,25 @@
 
         updateNameDetails();
     });
+
+    function updateEmbargoInputs() {
+        var enabled = $("#id_embargo_enabled").is(":checked");
+
+        $("#id_embargo_offset_days, #id_embargo_basis").prop("disabled", !enabled);
+
+        if (!enabled) {
+            $("#id_embargo_offset_days").val("");
+            $("#id_embargo_basis").val("accession");
+        }
+    }
+
+    $("#id_embargo_enabled").on("change", updateEmbargoInputs);
+
+    $("form").on("submit", function() {
+        $("#id_embargo_offset_days, #id_embargo_basis").prop("disabled", false);
+    });
+
+    document.addEventListener("DOMContentLoaded", updateEmbargoInputs);
 </script>
 
 {% endblock %}

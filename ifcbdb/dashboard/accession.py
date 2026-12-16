@@ -3,6 +3,8 @@ import json
 import time
 import re
 
+from datetime import timedelta
+
 from collections import defaultdict
 from itertools import islice
 
@@ -16,6 +18,7 @@ import numpy as np
 
 from .models import Bin, DataDirectory, Instrument, Timeline, Dataset, Tag, TagEvent, \
     normalize_tag_name, Team, TeamDataset
+from common.constants import EMBARGO_BASIS_SAMPLE
 from .qaqc import check_bad, check_no_rois
 
 import ifcb
@@ -38,6 +41,9 @@ def print_progress(progress):
         return True
 
 def do_nothing(*args, **kwargs):
+    pass
+
+class BinAccessionError(Exception):
     pass
 
 class Accession(object):
@@ -78,6 +84,17 @@ class Accession(object):
     def _get_or_create_bin(self, pid, ifcb_bin, instrument, directory):
         team = self.dataset.team if self.dataset else None
 
+        # The bin's embargo date is a hard date computed here, once, from the dataset's offset:
+        #   either from the bin's sample date, or from today (the accession date), depending on
+        #   the dataset's chosen basis
+        embargo_date = None
+        if self.dataset and self.dataset.embargo_offset_days is not None:
+            if self.dataset.embargo_basis == EMBARGO_BASIS_SAMPLE:
+                base_date = ifcb_bin.pid.timestamp.date()
+            else:
+                base_date = timezone.now().date()
+            embargo_date = base_date + timedelta(days=self.dataset.embargo_offset_days)
+
         # Path without extension
         path = os.path.splitext(ifcb_bin.fileset.adc_path)[0]
 
@@ -90,9 +107,15 @@ class Accession(object):
             'data_directory': directory,
             'skip': True,
             'team': team,
+            'embargo_date': embargo_date,
             'modified': timezone.now(),
             'accessioned': timezone.now(),
         })
+
+        # An embargoed bin is exclusive to the dataset it was first accessioned into: if it already has
+        #   an embargo date and belongs to some other dataset, it cannot be accessioned into this one
+        if not created and bin.embargo_date is not None and bin.datasets.exclude(id=self.dataset.id).exists():
+            raise BinAccessionError("embargoed bin already belongs to another dataset")
 
         # For existing bins, if the team value is not set, and there is one, save that value. This handles pre-existing
         #   data that was created prior to the teams feature, allowing it to be backfilled when sync'ing
@@ -137,7 +160,10 @@ class Accession(object):
             return None
 
         instrument = self._get_or_create_instrument(ifcb_bin)
-        bin, created = self._get_or_create_bin(pid, ifcb_bin, instrument, directory)
+        try:
+            bin, created = self._get_or_create_bin(pid, ifcb_bin, instrument, directory)
+        except BinAccessionError:
+            return None
 
         # If this is a pre-existing bin, nothing more needs to be done
         if not created:
@@ -194,7 +220,13 @@ class Accession(object):
                     continue
 
                 instrument = instruments[ifcb_bin.pid.instrument]
-                bin, created = self._get_or_create_bin(pid, ifcb_bin, instrument, directory)
+                try:
+                    bin, created = self._get_or_create_bin(pid, ifcb_bin, instrument, directory)
+                except BinAccessionError as e:
+                    log_callback(f"{pid} not adding bin: {e}")
+                    errors[pid] = str(e)
+                    bad_bins += 1
+                    continue
                 if not created:
                     log_callback(f"{bin.pid} not adding bin")
                     continue
