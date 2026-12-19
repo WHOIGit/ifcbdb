@@ -269,14 +269,14 @@ wheels = [
 
 [[package]]
 name = "django-waffle"
-version = "5.0.0"
+version = "6.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/22/e1/6f533da0d4ac89f427dfd9410e39bfc14ae3a23335ecd549d76be4b2a834/django_waffle-5.0.0.tar.gz", hash = "sha256:62f9d00eedf68dafb82657beab56e601bddedc1ea1ccfef91d83df8658708509", size = 37761, upload-time = "2025-06-12T07:38:54.895Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/73/c1/06a7c7728c23a06f4e9c1995041f4ed8df4e6748c38eeb91e8e91f4f43ae/django_waffle-6.0.0.tar.gz", hash = "sha256:a0485c57661fe09261cd6dae9a41f5414b930d5617c2b30d10f43ca0d7524420", size = 41258, upload-time = "2026-12-12T19:19:05.018Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7a/d2/6f0d664bd35a3fdd0403655c7c32ec290704923f11541ef356b180cd8fbf/django_waffle-5.0.0-py3-none-any.whl", hash = "sha256:3312851d9d926b76b9e90712355781700a383b82b5bf2b61e1f1be97532c0f3d", size = 48137, upload-time = "2025-06-12T07:38:53.698Z" },
+    { url = "https://files.pythonhosted.org/packages/2d/59/f0c6dceb43f01407a456981e41d4e1803b4ec7edcd74a6af73a841207254/django_waffle-6.0.0-py3-none-any.whl", hash = "sha256:9662ed40da73214975579dcbba35f9a1a1ed71effc82414cdb123833a26630be", size = 51147, upload-time = "2026-12-12T19:19:04.162Z" },
 ]
 
 [[package]]
@@ -350,7 +350,7 @@ requires-dist = [
     { name = "celery", specifier = "==5.7.0" },
     { name = "django", specifier = "==6.1.4" },
     { name = "django-ninja", specifier = "==1.8.0" },
-    { name = "django-waffle", specifier = "==5.0.0" },
+    { name = "django-waffle", specifier = "==6.0.0" },
     { name = "gunicorn", specifier = "==27.0.1" },
     { name = "h5py", specifier = "==3.16.0" },
     { name = "numba", specifier = "==0.68.1" },
