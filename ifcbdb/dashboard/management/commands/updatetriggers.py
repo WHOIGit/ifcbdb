@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 from tqdm import tqdm
-from tqdm._utils import _term_move_up
+from tqdm.utils import _term_move_up
 
 from dashboard.models import Bin, bin_query
 
