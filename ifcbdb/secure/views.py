@@ -576,6 +576,27 @@ def edit_team(request, id):
     if request.POST:
         form = TeamForm(request.POST, instance=team)
         if form.is_valid():
+            assigned_users_json = form.cleaned_data.get("assigned_users_json")
+            assigned_users = json.loads(assigned_users_json)
+
+            # Only super admins can change captain assignments. Requiring the submitted captain IDs to match the
+            #   existing ones prevents adding, promoting, demoting, or removing captains while still allowing
+            #   unchanged captain assignments to be included with other team changes
+            if not is_admin:
+                existing_captain_ids = set(TeamUser.objects \
+                    .filter(team=team, role_id=TeamRoles.CAPTAIN.value) \
+                    .values_list("user_id", flat=True))
+                assigned_roles = {
+                    assigned_user.get("id"): int(assigned_user.get("role_id"))
+                    for assigned_user in assigned_users
+                }
+                submitted_captain_ids = {
+                    user_id for user_id, role_id in assigned_roles.items()
+                    if role_id == TeamRoles.CAPTAIN.value
+                }
+                if submitted_captain_ids != existing_captain_ids:
+                    return HttpResponseForbidden()
+
             original_name = team.name
             original_title = team.title
 
@@ -597,9 +618,6 @@ def edit_team(request, id):
                 #   not already associated with another team
                 if not TeamDataset.objects.filter(dataset=instance.default_dataset).exists():
                     TeamDataset.objects.create(team=instance, dataset=instance.default_dataset)
-
-            assigned_users_json = form.cleaned_data.get("assigned_users_json")
-            assigned_users = json.loads(assigned_users_json)
 
             # Go through the list of assigned users, updating those that already exist or adding new records for
             #   any additions
@@ -650,6 +668,8 @@ def edit_team(request, id):
     ])
 
     role_options = TeamRole.objects.all()
+    if not is_admin:
+        role_options = role_options.exclude(id=TeamRoles.CAPTAIN.value)
 
     if is_new:
         assigned_team_datasets = TeamDataset.objects.none()
@@ -672,6 +692,7 @@ def edit_team(request, id):
         "all_users": all_users,
         "assigned_users_json": assigned_users_json,
         "role_options": role_options,
+        "captain_role_id": TeamRoles.CAPTAIN.value,
         "assigned_datasets_json": assigned_datasets_json,
     })
 

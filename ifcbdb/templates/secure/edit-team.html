@@ -217,6 +217,8 @@
     });
     {% endif %}
 
+    const isAdmin = "{{ is_admin }}".toLowerCase() === "true";
+    const captainRoleId = {{ captain_role_id }};
     let assignedUsers = JSON.parse(`{{ assigned_users_json|safe }}`);
     let assignedUsersTable = null;
 
@@ -243,14 +245,13 @@
                     data: "id",
                     orderable: false,
                     render: function (data, type, row) {
-                        let buttons =
-                            "<a class='btn btn-sm btn-mdb-color mr-2 edit-assigned-user' href='#' data-id='" + data + "' data-role='" + row.role_id + "'>" +
-                            "<i class='fas fa-edit magic mr-1'></i>Edit" +
-                            "</a>";
+                        let buttons = "";
 
-                        // This is temporarily always true until per-team role permissions are updated to allow
-                        //   non-superadmins to manage team users. Currently, only super admins can manage users
-                        if (true) {
+                        if (isAdmin || +row.role_id !== captainRoleId) {
+                            buttons =
+                                "<a class='btn btn-sm btn-mdb-color mr-2 edit-assigned-user' href='#' data-id='" + data + "' data-role='" + row.role_id + "'>" +
+                                "<i class='fas fa-edit magic mr-1'></i>Edit" +
+                                "</a>";
                             buttons +=
                                 "<a class='btn btn-sm btn-mdb-color mr-2 remove-assigned-user' href='#' data-id='" + data + "'>" +
                                 "<i class='fas fa-edit magic mr-1'></i>Remove" +
